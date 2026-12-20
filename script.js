@@ -70,7 +70,8 @@
     const payload = {
       guestName: formData.get("guestName"),
       attendance: formData.get("attendance"),
-      partySize: formData.get("partySize") || 1,
+      adultsCount: formData.get("adultsCount") || 0,
+      childrenCount: formData.get("childrenCount") || 0,
       dietary: formData.get("dietary") || "",
       message: formData.get("message") || ""
     };
