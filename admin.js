@@ -47,10 +47,14 @@
     const query = $("#search-input").value.trim().toLocaleLowerCase("es");
     const visible = responses.filter(item => (filter === "all" || item.attendance === filter) && item.guest_name.toLocaleLowerCase("es").includes(query));
     const yes = responses.filter(item => item.attendance === "yes");
+    const no = responses.filter(item => item.attendance === "no");
+    const adults = yes.reduce((sum, item) => sum + Number(item.adults_count ?? item.party_size ?? 0), 0);
+    const children = yes.reduce((sum, item) => sum + Number(item.children_count || 0), 0);
     $("#total-count").textContent = responses.length;
     $("#yes-count").textContent = yes.length;
-    $("#no-count").textContent = responses.length - yes.length;
-    $("#people-count").textContent = yes.reduce((sum, item) => sum + Number(item.party_size || 0), 0);
+    $("#no-count").textContent = no.length;
+    $("#people-count").textContent = adults + children;
+    $("#people-breakdown").textContent = adults + (adults === 1 ? " adulto" : " adultos") + " · " + children + (children === 1 ? " niño" : " niños");
     if (!visible.length) {
       list.innerHTML = '<tr><td colspan="8" class="empty-state">No hay respuestas que coincidan.</td></tr>';
       return;
@@ -115,6 +119,8 @@
       $("#edit-attendance").value = item.attendance;
       $("#edit-adults").value = Math.max(0, item.adults_count ?? item.party_size ?? 1);
       $("#edit-children").value = Math.max(0, item.children_count || 0);
+      $("#edit-adults").disabled = item.attendance === "no";
+      $("#edit-children").disabled = item.attendance === "no";
       $("#edit-dietary").value = item.dietary || "";
       $("#edit-message").value = item.message || "";
       dialog.showModal();
@@ -138,16 +144,23 @@
     const body = {
       guestName: $("#edit-name").value,
       attendance: $("#edit-attendance").value,
-      adultsCount: Number($("#edit-adults").value),
-      childrenCount: Number($("#edit-children").value),
+      adultsCount: $("#edit-attendance").value === "yes" ? Number($("#edit-adults").value) : 0,
+      childrenCount: $("#edit-attendance").value === "yes" ? Number($("#edit-children").value) : 0,
       dietary: $("#edit-dietary").value,
       message: $("#edit-message").value
     };
+    if (body.attendance === "yes" && (body.adultsCount + body.childrenCount < 1 || body.adultsCount + body.childrenCount > 20)) {
+      $("#dashboard-feedback").textContent = "Indica al menos una persona y un máximo de 20.";
+      return;
+    }
+    const saveButton = $("#edit-form").querySelector("button[type=submit]");
+    saveButton.disabled = true;
     try {
       await api("admin/rsvps/" + id, { method: "PATCH", body: JSON.stringify(body) });
       dialog.close();
       await loadResponses();
     } catch (error) { $("#dashboard-feedback").textContent = error.message; }
+    finally { saveButton.disabled = false; }
   });
 
   $("#export-button").addEventListener("click", () => {
