@@ -88,18 +88,17 @@
       <div class="rsvp-card reveal">
         <p class="eyebrow">NOS HARÍA MUCHA ILUSIÓN CONTAR CONTIGO</p>
         <h2>¿Nos acompañas?</h2>
-        <p class="rsvp-intro">Para ayudarnos a organizarlo todo, cuéntanos si podrás venir. Si lo prefieres, también puedes confirmárselo directamente a Sandra o a José Joaquín.</p>
+        <p class="rsvp-intro">Para ayudarnos a organizarlo todo, cuéntanos si podrás venir. Tu respuesta llegará directamente a nuestro panel privado.</p>
         <form id="rsvp-form">
-          <label for="guest-name">Nombre y apellidos</label><input id="guest-name" name="guestName" autocomplete="name" required placeholder="Tu nombre">
+          <label for="guest-name">Nombre y apellidos</label><input id="guest-name" name="guestName" autocomplete="name" maxlength="120" required placeholder="Tu nombre">
           <fieldset><legend>¿Podrás acompañarnos?</legend><label class="choice"><input type="radio" name="attendance" value="yes" required><span>Sí, allí estaré</span></label><label class="choice"><input type="radio" name="attendance" value="no"><span>Lo siento, no podré asistir</span></label></fieldset>
           <div id="attending-fields" hidden>
             <label for="party-size">¿Cuántas personas asistiréis?</label><select id="party-size" name="partySize"><option value="1">1 persona</option><option value="2">2 personas</option><option value="3">3 personas</option><option value="4">4 personas</option><option value="5">5 personas</option><option value="6">6 personas</option><option value="7">7 personas</option><option value="8">8 personas</option></select>
-            <label for="dietary">¿Alguna alergia, intolerancia o necesidad alimentaria?</label><textarea id="dietary" name="dietary" rows="3" placeholder="Indica también a qué persona afecta. Si no hay ninguna, déjalo en blanco."></textarea>
+            <label for="dietary">¿Alguna alergia, intolerancia o necesidad alimentaria?</label><textarea id="dietary" name="dietary" rows="3" maxlength="1200" placeholder="Indica también a qué persona afecta. Si no hay ninguna, déjalo en blanco."></textarea>
           </div>
-          <label for="message">¿Quieres dejarnos algún mensaje? <span class="optional">(opcional)</span></label><textarea id="message" name="message" rows="3" placeholder="Escribe aquí..."></textarea>
+          <label for="message">¿Quieres dejarnos algún mensaje? <span class="optional">(opcional)</span></label><textarea id="message" name="message" rows="3" maxlength="1200" placeholder="Escribe aquí..."></textarea>
           <button class="submit-button" type="submit">Enviar confirmación <span>→</span></button>
-          <p class="form-disclaimer">Este formulario es una maqueta visual. La confirmación online se activará cuando conectemos el sistema privado de respuestas.</p>
-          <p id="form-feedback" class="form-feedback" role="status"></p>
+          <p id="form-feedback" class="form-feedback" role="status" aria-live="polite"></p>
         </form>
       </div>
     </section>
