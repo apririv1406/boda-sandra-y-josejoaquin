@@ -62,14 +62,16 @@ async function handleApi(request, env, url) {
     try { body = await request.json(); } catch { return json({ error: "Solicitud no válida." }, 400); }
     const guestName = clean(body.guestName, 120);
     const attendance = body.attendance === "yes" ? "yes" : body.attendance === "no" ? "no" : "";
-    const partySize = Math.min(20, Math.max(1, Number.parseInt(body.partySize, 10) || 1));
+    const adultsCount = Math.min(20, Math.max(0, Number.parseInt(body.adultsCount, 10) || 0));
+    const childrenCount = Math.min(20, Math.max(0, Number.parseInt(body.childrenCount, 10) || 0));
+    const partySize = adultsCount + childrenCount;
     const dietary = clean(body.dietary, 1200);
     const message = clean(body.message, 1200);
     if (!guestName || !attendance) return json({ error: "Indica tu nombre y si podrás asistir." }, 400);
-    if (attendance === "no" && partySize !== 1) return json({ error: "La respuesta no es válida." }, 400);
+    if (attendance === "yes" && (partySize < 1 || partySize > 20)) return json({ error: "Indica al menos una persona y un máximo de 20." }, 400);
     await env.DB.prepare(
-      "INSERT INTO rsvps (guest_name, attendance, party_size, dietary, message) VALUES (?, ?, ?, ?, ?)"
-    ).bind(guestName, attendance, attendance === "yes" ? partySize : 0, dietary, message).run();
+      "INSERT INTO rsvps (guest_name, attendance, party_size, adults_count, children_count, dietary, message) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).bind(guestName, attendance, attendance === "yes" ? partySize : 0, attendance === "yes" ? adultsCount : 0, attendance === "yes" ? childrenCount : 0, dietary, message).run();
     return json({ ok: true, message: "¡Gracias! Hemos recibido tu respuesta." }, 201);
   }
 
@@ -86,7 +88,7 @@ async function handleApi(request, env, url) {
 
     if (request.method === "GET" && url.pathname === "/api/admin/rsvps") {
       const { results } = await env.DB.prepare(
-        "SELECT id, guest_name, attendance, party_size, dietary, message, created_at, updated_at FROM rsvps ORDER BY created_at DESC"
+        "SELECT id, guest_name, attendance, party_size, adults_count, children_count, dietary, message, created_at, updated_at FROM rsvps ORDER BY created_at DESC"
       ).all();
       return json({ rsvps: results || [] });
     }
@@ -97,11 +99,14 @@ async function handleApi(request, env, url) {
       try { body = await request.json(); } catch { return json({ error: "Solicitud no válida." }, 400); }
       const guestName = clean(body.guestName, 120);
       const attendance = body.attendance === "yes" ? "yes" : body.attendance === "no" ? "no" : "";
-      const partySize = Math.min(20, Math.max(1, Number.parseInt(body.partySize, 10) || 1));
+      const adultsCount = Math.min(20, Math.max(0, Number.parseInt(body.adultsCount, 10) || 0));
+      const childrenCount = Math.min(20, Math.max(0, Number.parseInt(body.childrenCount, 10) || 0));
+      const partySize = adultsCount + childrenCount;
       if (!guestName || !attendance) return json({ error: "Revisa el nombre y la asistencia." }, 400);
+      if (attendance === "yes" && (partySize < 1 || partySize > 20)) return json({ error: "Indica al menos una persona y un máximo de 20." }, 400);
       const result = await env.DB.prepare(
-        "UPDATE rsvps SET guest_name = ?, attendance = ?, party_size = ?, dietary = ?, message = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-      ).bind(guestName, attendance, attendance === "yes" ? partySize : 0, clean(body.dietary, 1200), clean(body.message, 1200), Number(match[1])).run();
+        "UPDATE rsvps SET guest_name = ?, attendance = ?, party_size = ?, adults_count = ?, children_count = ?, dietary = ?, message = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+      ).bind(guestName, attendance, attendance === "yes" ? partySize : 0, attendance === "yes" ? adultsCount : 0, attendance === "yes" ? childrenCount : 0, clean(body.dietary, 1200), clean(body.message, 1200), Number(match[1])).run();
       if (!result.meta.changes) return json({ error: "No se ha encontrado esa respuesta." }, 404);
       return json({ ok: true });
     }
