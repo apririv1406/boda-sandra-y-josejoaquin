@@ -1,0 +1,13 @@
+name = "boda-sandra-josejoaquin"
+main = "worker/index.js"
+compatibility_date = "2026-12-20"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "boda-sandra-josejoaquin"
+database_id = "REEMPLAZAR_CON_EL_ID_DE_TU_D1"
