@@ -31,7 +31,7 @@
     revealItems.forEach(item => item.classList.add("is-visible"));
   }
 
-  const weddingDate = new Date("2027-04-24T17:00:00+02:00").getTime();
+  const weddingDate = new Date("2027-04-24T17:45:00+02:00").getTime();
   const updateCountdown = () => {
     const remaining = weddingDate - Date.now();
     const values = remaining <= 0
@@ -53,20 +53,44 @@
   const attendingFields = document.getElementById("attending-fields");
   attendanceInputs.forEach(input => {
     input.addEventListener("change", () => {
-      const attending = input.value === "yes" && input.checked;
-      if (attending) {
-        attendingFields.hidden = false;
-      } else if (input.checked) {
-        attendingFields.hidden = true;
-      }
+      if (!input.checked) return;
+      attendingFields.hidden = input.value !== "yes";
     });
   });
 
   const form = document.getElementById("rsvp-form");
-  form.addEventListener("submit", event => {
+  const feedback = document.getElementById("form-feedback");
+  const submitButton = form.querySelector('button[type="submit"]');
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-    document.getElementById("form-feedback").textContent =
-      "Gracias. El envío online estará disponible cuando se conecte el sistema de confirmaciones.";
+    feedback.textContent = "";
+    submitButton.disabled = true;
+    submitButton.setAttribute("aria-busy", "true");
+    const formData = new FormData(form);
+    const payload = {
+      guestName: formData.get("guestName"),
+      attendance: formData.get("attendance"),
+      partySize: formData.get("partySize") || 1,
+      dietary: formData.get("dietary") || "",
+      message: formData.get("message") || ""
+    };
+    try {
+      const response = await fetch("/api/rsvp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "No se ha podido enviar la confirmación.");
+      feedback.textContent = result.message || "¡Gracias! Hemos recibido tu respuesta.";
+      form.reset();
+      attendingFields.hidden = true;
+    } catch (error) {
+      feedback.textContent = error.message || "Ha ocurrido un error. Inténtalo de nuevo más tarde.";
+    } finally {
+      submitButton.disabled = false;
+      submitButton.removeAttribute("aria-busy");
+    }
   });
 
   const timeline = document.querySelector(".timeline");
