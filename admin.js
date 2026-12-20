@@ -51,10 +51,10 @@
     const adults = yes.reduce((sum, item) => sum + Number(item.adults_count ?? item.party_size ?? 0), 0);
     const children = yes.reduce((sum, item) => sum + Number(item.children_count || 0), 0);
     $("#total-count").textContent = responses.length;
-    $("#yes-count").textContent = yes.length;
+    $("#yes-count").textContent = adults + children;
     $("#no-count").textContent = no.length;
-    $("#people-count").textContent = adults + children;
-    $("#people-breakdown").textContent = adults + (adults === 1 ? " adulto" : " adultos") + " · " + children + (children === 1 ? " niño" : " niños");
+    $("#people-count").textContent = adults + (adults === 1 ? " adulto" : " adultos");
+    $("#people-breakdown").textContent = children + (children === 1 ? " niño" : " niños");
     if (!visible.length) {
       list.innerHTML = '<tr><td colspan="8" class="empty-state">No hay respuestas que coincidan.</td></tr>';
       return;
