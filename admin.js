@@ -52,14 +52,15 @@
     $("#no-count").textContent = responses.length - yes.length;
     $("#people-count").textContent = yes.reduce((sum, item) => sum + Number(item.party_size || 0), 0);
     if (!visible.length) {
-      list.innerHTML = '<tr><td colspan="7" class="empty-state">No hay respuestas que coincidan.</td></tr>';
+      list.innerHTML = '<tr><td colspan="8" class="empty-state">No hay respuestas que coincidan.</td></tr>';
       return;
     }
     list.innerHTML = visible.map(item => `
       <tr>
         <td><strong>${safeText(item.guest_name)}</strong></td>
         <td><span class="status ${item.attendance}">${item.attendance === "yes" ? "Asistirá" : "No asistirá"}</span></td>
-        <td>${item.attendance === "yes" ? item.party_size : "—"}</td>
+        <td>${item.attendance === "yes" ? Number(item.adults_count ?? item.party_size ?? 0) : "—"}</td>
+        <td>${item.attendance === "yes" ? Number(item.children_count || 0) : "—"}</td>
         <td class="long-cell">${safeText(item.dietary) || "—"}</td>
         <td class="long-cell">${safeText(item.message) || "—"}</td>
         <td>${safeText(dateLabel(item.created_at))}</td>
@@ -112,7 +113,8 @@
       $("#edit-id").value = item.id;
       $("#edit-name").value = item.guest_name;
       $("#edit-attendance").value = item.attendance;
-      $("#edit-size").value = Math.max(1, item.party_size || 1);
+      $("#edit-adults").value = Math.max(0, item.adults_count ?? item.party_size ?? 1);
+      $("#edit-children").value = Math.max(0, item.children_count || 0);
       $("#edit-dietary").value = item.dietary || "";
       $("#edit-message").value = item.message || "";
       dialog.showModal();
@@ -126,7 +128,8 @@
   });
 
   $("#edit-attendance").addEventListener("change", event => {
-    $("#edit-size").disabled = event.target.value === "no";
+    $("#edit-adults").disabled = event.target.value === "no";
+    $("#edit-children").disabled = event.target.value === "no";
   });
   $("#close-dialog").addEventListener("click", () => dialog.close());
   $("#edit-form").addEventListener("submit", async event => {
@@ -135,7 +138,8 @@
     const body = {
       guestName: $("#edit-name").value,
       attendance: $("#edit-attendance").value,
-      partySize: Number($("#edit-size").value),
+      adultsCount: Number($("#edit-adults").value),
+      childrenCount: Number($("#edit-children").value),
       dietary: $("#edit-dietary").value,
       message: $("#edit-message").value
     };
@@ -147,8 +151,8 @@
   });
 
   $("#export-button").addEventListener("click", () => {
-    const columns = ["Nombre", "Asistencia", "Número de personas", "Alergias o alimentación", "Mensaje", "Fecha de respuesta"];
-    const rows = responses.map(item => [item.guest_name, item.attendance === "yes" ? "Asistirá" : "No asistirá", item.attendance === "yes" ? item.party_size : 0, item.dietary, item.message, dateLabel(item.created_at)]);
+    const columns = ["Nombre", "Asistencia", "Adultos", "Niños", "Total personas", "Alergias o alimentación", "Mensaje", "Fecha de respuesta"];
+    const rows = responses.map(item => [item.guest_name, item.attendance === "yes" ? "Asistirá" : "No asistirá", item.attendance === "yes" ? (item.adults_count ?? item.party_size) : 0, item.attendance === "yes" ? (item.children_count || 0) : 0, item.attendance === "yes" ? item.party_size : 0, item.dietary, item.message, dateLabel(item.created_at)]);
     const csv = [columns, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(";")).join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
