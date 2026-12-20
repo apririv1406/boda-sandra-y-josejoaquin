@@ -1,0 +1,165 @@
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const loginView = $("#login-view");
+  const dashboard = $("#dashboard");
+  const list = $("#rsvp-list");
+  const dialog = $("#edit-dialog");
+  let token = sessionStorage.getItem("wedding_admin_token") || "";
+  let responses = [];
+
+  async function api(path, options = {}) {
+    const headers = { "content-type": "application/json", ...(options.headers || {}) };
+    if (token) headers.authorization = "Bearer " + token;
+    const response = await fetch("/api/" + path, { ...options, headers });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      logout();
+      throw new Error(data.error || "La sesión ha caducado.");
+    }
+    if (!response.ok) throw new Error(data.error || "No se ha podido completar la operación.");
+    return data;
+  }
+
+  function showDashboard() {
+    loginView.hidden = true;
+    dashboard.hidden = false;
+  }
+
+  function logout() {
+    token = "";
+    sessionStorage.removeItem("wedding_admin_token");
+    dashboard.hidden = true;
+    loginView.hidden = false;
+  }
+
+  function safeText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  }
+
+  function dateLabel(value) {
+    if (!value) return "—";
+    const date = new Date(value.replace(" ", "T") + "Z");
+    return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  }
+
+  function render() {
+    const filter = $("#filter-select").value;
+    const query = $("#search-input").value.trim().toLocaleLowerCase("es");
+    const visible = responses.filter(item => (filter === "all" || item.attendance === filter) && item.guest_name.toLocaleLowerCase("es").includes(query));
+    const yes = responses.filter(item => item.attendance === "yes");
+    $("#total-count").textContent = responses.length;
+    $("#yes-count").textContent = yes.length;
+    $("#no-count").textContent = responses.length - yes.length;
+    $("#people-count").textContent = yes.reduce((sum, item) => sum + Number(item.party_size || 0), 0);
+    if (!visible.length) {
+      list.innerHTML = '<tr><td colspan="7" class="empty-state">No hay respuestas que coincidan.</td></tr>';
+      return;
+    }
+    list.innerHTML = visible.map(item => `
+      <tr>
+        <td><strong>${safeText(item.guest_name)}</strong></td>
+        <td><span class="status ${item.attendance}">${item.attendance === "yes" ? "Asistirá" : "No asistirá"}</span></td>
+        <td>${item.attendance === "yes" ? item.party_size : "—"}</td>
+        <td class="long-cell">${safeText(item.dietary) || "—"}</td>
+        <td class="long-cell">${safeText(item.message) || "—"}</td>
+        <td>${safeText(dateLabel(item.created_at))}</td>
+        <td class="actions"><button type="button" data-edit="${item.id}">Editar</button><button type="button" data-delete="${item.id}" class="delete-action">Eliminar</button></td>
+      </tr>`).join("");
+  }
+
+  async function loadResponses() {
+    $("#dashboard-feedback").textContent = "Actualizando...";
+    try {
+      const data = await api("admin/rsvps");
+      responses = data.rsvps || [];
+      render();
+      $("#dashboard-feedback").textContent = "";
+    } catch (error) {
+      $("#dashboard-feedback").textContent = error.message;
+    }
+  }
+
+  $("#login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    $("#login-error").textContent = "";
+    const button = event.currentTarget.querySelector("button");
+    button.disabled = true;
+    try {
+      const data = await api("admin/login", { method: "POST", body: JSON.stringify({ password: $("#password").value }) });
+      token = data.token;
+      sessionStorage.setItem("wedding_admin_token", token);
+      $("#password").value = "";
+      showDashboard();
+      await loadResponses();
+    } catch (error) {
+      $("#login-error").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("#logout-button").addEventListener("click", logout);
+  $("#refresh-button").addEventListener("click", loadResponses);
+  $("#search-input").addEventListener("input", render);
+  $("#filter-select").addEventListener("change", render);
+
+  list.addEventListener("click", async event => {
+    const editId = event.target.dataset.edit;
+    const deleteId = event.target.dataset.delete;
+    if (editId) {
+      const item = responses.find(row => String(row.id) === editId);
+      if (!item) return;
+      $("#edit-id").value = item.id;
+      $("#edit-name").value = item.guest_name;
+      $("#edit-attendance").value = item.attendance;
+      $("#edit-size").value = Math.max(1, item.party_size || 1);
+      $("#edit-dietary").value = item.dietary || "";
+      $("#edit-message").value = item.message || "";
+      dialog.showModal();
+    }
+    if (deleteId && window.confirm("¿Quieres eliminar esta confirmación? Esta acción no se puede deshacer.")) {
+      try {
+        await api("admin/rsvps/" + deleteId, { method: "DELETE" });
+        await loadResponses();
+      } catch (error) { $("#dashboard-feedback").textContent = error.message; }
+    }
+  });
+
+  $("#edit-attendance").addEventListener("change", event => {
+    $("#edit-size").disabled = event.target.value === "no";
+  });
+  $("#close-dialog").addEventListener("click", () => dialog.close());
+  $("#edit-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const id = $("#edit-id").value;
+    const body = {
+      guestName: $("#edit-name").value,
+      attendance: $("#edit-attendance").value,
+      partySize: Number($("#edit-size").value),
+      dietary: $("#edit-dietary").value,
+      message: $("#edit-message").value
+    };
+    try {
+      await api("admin/rsvps/" + id, { method: "PATCH", body: JSON.stringify(body) });
+      dialog.close();
+      await loadResponses();
+    } catch (error) { $("#dashboard-feedback").textContent = error.message; }
+  });
+
+  $("#export-button").addEventListener("click", () => {
+    const columns = ["Nombre", "Asistencia", "Número de personas", "Alergias o alimentación", "Mensaje", "Fecha de respuesta"];
+    const rows = responses.map(item => [item.guest_name, item.attendance === "yes" ? "Asistirá" : "No asistirá", item.attendance === "yes" ? item.party_size : 0, item.dietary, item.message, dateLabel(item.created_at)]);
+    const csv = [columns, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(";")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "confirmaciones-boda-sandra-jose-joaquin.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+
+  if (token) {
+    showDashboard();
+    loadResponses();
+  }
+})();
