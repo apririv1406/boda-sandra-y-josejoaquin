@@ -45,7 +45,13 @@
   function render() {
     const filter = $("#filter-select").value;
     const query = $("#search-input").value.trim().toLocaleLowerCase("es");
-    const visible = responses.filter(item => (filter === "all" || item.attendance === filter) && item.guest_name.toLocaleLowerCase("es").includes(query));
+    const dietaryFilter = $("#dietary-filter").value;
+    const visible = responses.filter(item => {
+      const hasDietary = Boolean(String(item.dietary || "").trim());
+      return (filter === "all" || item.attendance === filter)
+        && (dietaryFilter === "all" || (dietaryFilter === "yes" ? hasDietary : !hasDietary))
+        && item.guest_name.toLocaleLowerCase("es").includes(query);
+    });
     const yes = responses.filter(item => item.attendance === "yes");
     const no = responses.filter(item => item.attendance === "no");
     const adults = yes.reduce((sum, item) => sum + Number(item.adults_count ?? item.party_size ?? 0), 0);
@@ -60,7 +66,7 @@
       return;
     }
     list.innerHTML = visible.map(item => `
-      <tr>
+      <tr class="${String(item.dietary || "").trim() ? "has-dietary" : ""}">
         <td><strong>${safeText(item.guest_name)}</strong></td>
         <td><span class="status ${item.attendance}">${item.attendance === "yes" ? "Asistirá" : "No asistirá"}</span></td>
         <td>${item.attendance === "yes" ? Number(item.adults_count ?? item.party_size ?? 0) : "—"}</td>
@@ -107,6 +113,7 @@
   $("#refresh-button").addEventListener("click", loadResponses);
   $("#search-input").addEventListener("input", render);
   $("#filter-select").addEventListener("change", render);
+  $("#dietary-filter").addEventListener("change", render);
 
   list.addEventListener("click", async event => {
     const editId = event.target.dataset.edit;
